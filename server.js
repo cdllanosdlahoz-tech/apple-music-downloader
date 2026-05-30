@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const axios = require('axios');
 const cheerio = require('cheerio');
 const fs = require('fs');
@@ -10,7 +10,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, '.')));
 
 // Paths
 const downloadsDir = path.join(__dirname, 'downloads');
@@ -138,13 +138,13 @@ app.post('/api/load-playlist', async (req, res) => {
     // Extract server data script containing playlist info
     const serverDataScript = $('#serialized-server-data');
     if (!serverDataScript.length) {
-      return res.status(400).json({ error: 'No se pudo encontrar los datos de la playlist. Asegúrate de que sea una URL de Apple Music pública.' });
+      return res.status(400).json({ error: 'No se pudo encontrar los datos de la playlist. AsegÃºrate de que sea una URL de Apple Music pÃºblica.' });
     }
 
     const serverData = JSON.parse(serverDataScript.html());
     const d0 = serverData.data['0'];
     if (!d0 || !d0.data || !d0.data.sections) {
-      return res.status(400).json({ error: 'La estructura de datos de la página no coincide con una playlist.' });
+      return res.status(400).json({ error: 'La estructura de datos de la pÃ¡gina no coincide con una playlist.' });
     }
 
     let playlistName = 'Apple Music Playlist';
@@ -169,7 +169,7 @@ app.post('/api/load-playlist', async (req, res) => {
           const durationMs = item.duration || 0;
           const durationSec = Math.round(durationMs / 1000);
 
-          let album = 'Álbum Desconocido';
+          let album = 'Ãlbum Desconocido';
           if (item.tertiaryLinks && item.tertiaryLinks[0]) {
             album = item.tertiaryLinks[0].title;
           }
@@ -289,7 +289,7 @@ async function downloadTrack(track, index) {
           status: 'failed',
           statusText: 'Error en la descarga',
           percent: 0,
-          error: 'yt-dlp falló con código ' + code
+          error: 'yt-dlp fallÃ³ con cÃ³digo ' + code
         });
         failedCount++;
         resolve(false);
@@ -466,7 +466,7 @@ app.post('/api/stop-downloads', (req, res) => {
     message: 'Descargas canceladas por el usuario.'
   });
 
-  res.json({ success: true, message: 'Descargas detenidas con éxito.' });
+  res.json({ success: true, message: 'Descargas detenidas con Ã©xito.' });
 });
 
 // Open downloads folder in Windows explorer (Local only)
@@ -481,7 +481,7 @@ app.post('/api/open-folder', (req, res) => {
       res.json({ success: true });
     });
   } else {
-    res.status(400).json({ error: 'Esta función solo está disponible localmente en Windows.' });
+    res.status(400).json({ error: 'Esta funciÃ³n solo estÃ¡ disponible localmente en Windows.' });
   }
 });
 
