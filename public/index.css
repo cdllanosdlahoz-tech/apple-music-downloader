@@ -835,3 +835,29 @@ input[type="url"]:focus {
   .col-duration { display: none; }
   .col-info { width: 75%; }
 }
+
+/* New Download Song Button */
+.btn-download-song {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+  color: #f5f5f7;
+  padding: 0.35rem 0.8rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+  margin-top: 0.5rem;
+  transition: all 0.18s cubic-bezier(0.25, 0.8, 0.25, 1);
+  box-shadow: 0 4px 12px rgba(0, 240, 118, 0.2);
+}
+
+.btn-download-song:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(0, 240, 118, 0.35);
+}
+
+.btn-download-song span {
+  white-space: nowrap;
+}

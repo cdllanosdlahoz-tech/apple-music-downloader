@@ -63,20 +63,20 @@ async function fetchFolderPath() {
 function setupEventListeners() {
   // Load playlist button
   elBtnLoad.addEventListener('click', loadPlaylist);
-  
+
   // Enter key in input field
   elUrlInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       loadPlaylist();
     }
   });
-  
+
   // Open downloads folder button
   elBtnOpenFolder.addEventListener('click', openDownloadsFolder);
-  
+
   // Download all button
   elBtnDownloadAll.addEventListener('click', startQueueDownloads);
-  
+
   // Stop queue downloads button
   elBtnStop.addEventListener('click', stopQueueDownloads);
 }
@@ -91,51 +91,51 @@ async function loadPlaylist() {
     showToast('Por favor, ingresa una URL válida de Apple Music.');
     return;
   }
-  
+
   if (isDownloading) {
     showToast('No puedes cargar otra playlist mientras hay descargas activas.');
     return;
   }
-  
+
   showLoading('Analizando la playlist de Apple Music...');
-  
+
   try {
     const response = await fetch('/api/load-playlist', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url })
     });
-    
+
     const data = await response.json();
     hideLoading();
-    
+
     if (!response.ok || !data.success) {
       showToast(data.error || 'Error al cargar la playlist');
       return;
     }
-    
+
     // Update State
     loadedTracks = data.tracks;
-    
+
     // Update Metadata Card UI
     elMetaName.textContent = data.playlistName;
     elMetaAuthor.textContent = `Creador: ${data.curator}`;
     elMetaStats.textContent = `${data.trackCount} canciones disponibles`;
-    
+
     // Use first song cover art as playlist cover if available
     if (loadedTracks.length > 0 && loadedTracks[0].artwork) {
       elMetaCover.src = loadedTracks[0].artwork;
     } else {
       elMetaCover.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><rect width="100" height="100" fill="%231f1e2e"/><path d="M50 30v40M30 50h40" stroke="%23ff0844" stroke-width="4" stroke-linecap="round"/></svg>';
     }
-    
+
     elPlaylistMetaCard.classList.remove('hidden');
-    elQueueProgressContainer.classList.add('hidden'); // Hide progress if showing from previous playlist
-    
+    elQueueProgressContainer.classList.add('hidden'); // Hide progress if showing from previous playlist        
+
     // Render Tracks
     renderTracks(loadedTracks);
     showToast(`Se cargaron ${data.trackCount} canciones con éxito!`);
-    
+
   } catch (err) {
     hideLoading();
     console.error('Error in loadPlaylist:', err);
@@ -146,7 +146,7 @@ async function loadPlaylist() {
 function renderTracks(tracks) {
   elTracksListBody.innerHTML = '';
   elTotalTracksCount.textContent = `${tracks.length} cargadas`;
-  
+
   if (tracks.length === 0) {
     elTracksListBody.innerHTML = `
       <tr class="empty-state-row">
@@ -160,21 +160,21 @@ function renderTracks(tracks) {
     `;
     return;
   }
-  
+
   tracks.forEach((track, index) => {
     const row = document.createElement('tr');
     row.id = `track-row-${index}`;
-    
+
     // Format duration
     const min = Math.floor(track.duration / 60);
     const sec = track.duration % 60;
     const durationFormatted = `${min}:${sec.toString().padStart(2, '0')}`;
-    
+
     row.innerHTML = `
       <td class="col-num">${index + 1}</td>
       <td class="col-info">
         <div class="song-cell-info">
-          <img src="${track.artwork || 'data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'50\' height=\'50\' viewBox=\'0 0 50 50\'><rect width=\'50\' height=\'50\' fill=\'%231f1e2e\'/></svg>'}" alt="Cover" class="song-art" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'50\' height=\'50\' viewBox=\'0 0 50 50\'><rect width=\'50\' height=\'50\' fill=\'%231f1e2e\'/></svg>'">
+          <img src="${track.artwork || 'data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'50\' height=\'50\' viewBox=\'0 0 50 50\'><rect width=\'50\' height=\'50\' fill=\'%231f1e2e\'/></svg>'}" alt="Cover" class="song-art" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'50\' height=\'50\' viewBox=\'0 0 50 50\'><rect width=\'50\' height=\'50\' fill=\'%231f1e2e\'/></svg>'">     
           <div class="song-meta">
             <span class="song-title">${escapeHtml(track.title)}</span>
             <span class="song-artist">${escapeHtml(track.artist)}</span>
@@ -195,7 +195,7 @@ function renderTracks(tracks) {
         </div>
       </td>
     `;
-    
+
     elTracksListBody.appendChild(row);
   });
 }
@@ -208,72 +208,72 @@ function setupSSE() {
   if (eventSource) {
     eventSource.close();
   }
-  
+
   eventSource = new EventSource('/api/events');
-  
+
   eventSource.addEventListener('connected', (e) => {
     console.log('[SSE] Connection active.');
   });
-  
+
   eventSource.addEventListener('queue-start', (e) => {
     const data = JSON.parse(e.data);
     isDownloading = true;
-    
+
     // Toggle controls
     elBtnDownloadAll.classList.add('hidden');
     elBtnStop.classList.remove('hidden');
-    
+
     // Reset and show progress bar
     elQueueProgressContainer.classList.remove('hidden');
     elQueueProgressText.textContent = 'Iniciando descarga automatizada de la cola...';
     elQueueProgressNumbers.textContent = `0 / ${data.total} completadas`;
     elQueueProgressBar.style.width = '0%';
   });
-  
+
   eventSource.addEventListener('progress', (e) => {
     const data = JSON.parse(e.data);
-    updateTrackStatusUI(data.index, data.status, data.statusText, data.percent);
+    updateTrackStatusUI(data.index, data.status, data.statusText, data.percent, data.filename);
   });
-  
+
   eventSource.addEventListener('queue-stats', (e) => {
     const data = JSON.parse(e.data);
     elQueueProgressNumbers.textContent = `${data.completed} / ${data.total} completadas`;
-    
+
     const progressPercent = ((data.completed / data.total) * 100).toFixed(1);
     elQueueProgressBar.style.width = `${progressPercent}%`;
     elQueueProgressText.textContent = `Descargando canciones. Errores: ${data.failed}`;
   });
-  
+
   eventSource.addEventListener('queue-complete', (e) => {
     const data = JSON.parse(e.data);
     isDownloading = false;
-    
+
     // Toggle controls
     elBtnDownloadAll.classList.remove('hidden');
     elBtnStop.classList.add('hidden');
-    
+
     elQueueProgressText.textContent = 'Descargas completadas.';
     elQueueProgressBar.style.width = '100%';
-    
-    showToast(`Proceso finalizado! ${data.completed} descargadas con éxito. ${data.failed} fallidas.`);
+
+    showToast(`Proceso finalizado! ${data.completed} descargadas con éxito. ${data.failed} fallidas.`);        
   });
-  
+
   eventSource.addEventListener('queue-stopped', (e) => {
     isDownloading = false;
-    
+
     // Toggle controls
     elBtnDownloadAll.classList.remove('hidden');
     elBtnStop.classList.add('hidden');
-    
+
     elQueueProgressText.textContent = 'Descargas canceladas por el usuario.';
     showToast('Proceso de descarga cancelado.');
-    
+
     // Reset active row visual styles
     document.querySelectorAll('.row-active').forEach(row => {
       row.classList.remove('row-active');
     });
   });
-  
+
   eventSource.onerror = (err) => {
     console.error('[SSE] Connection error:', err);
     // Silent reconnect is handled automatically by browser, but we can update text if active
@@ -284,33 +284,44 @@ function setupSSE() {
 }
 
 // Update the visual status of a single track row
-function updateTrackStatusUI(index, status, statusText, percent) {
+function updateTrackStatusUI(index, status, statusText, percent, filename) {
   const row = document.getElementById(`track-row-${index}`);
   const pill = document.getElementById(`status-pill-${index}`);
   const text = document.getElementById(`status-text-${index}`);
   const progressContainer = document.getElementById(`progress-container-${index}`);
   const progressBar = document.getElementById(`progress-bar-${index}`);
-  
+
   if (!row || !pill || !text) return;
-  
+
   // Clean classes
   pill.className = 'status-pill';
   pill.classList.add(`status-${status}`);
   text.textContent = statusText;
-  
+
   // Manage row focus
-  if (status === 'searching' || status === 'downloading' || status === 'converting' || status === 'metadata') {
+  if (status === 'searching' || status === 'downloading' || status === 'converting' || status === 'metadata') { 
     row.className = 'row-active';
   } else if (status === 'completed') {
     row.className = 'row-completed';
     progressContainer.classList.add('hidden');
+
+    // Add web download button
+    if (filename && !document.getElementById(`download-btn-${index}`)) {
+      const downloadBtn = document.createElement('a');
+      downloadBtn.id = `download-btn-${index}`;
+      downloadBtn.href = `/api/download/${encodeURIComponent(filename)}`;
+      downloadBtn.className = 'btn-download-song';
+      downloadBtn.innerHTML = '<span>Descargar MP3</span>';
+      downloadBtn.download = filename;
+      pill.appendChild(downloadBtn);
+    }
   } else if (status === 'failed') {
     row.className = 'row-failed';
     progressContainer.classList.add('hidden');
   } else {
     row.className = '';
   }
-  
+
   // Show / hide mini progress bar
   if (status === 'downloading' && percent > 0 && percent < 95) {
     progressContainer.classList.remove('hidden');
@@ -335,14 +346,14 @@ async function startQueueDownloads() {
     showToast('No hay canciones cargadas en la cola.');
     return;
   }
-  
+
   try {
     const res = await fetch('/api/start-downloads', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tracks: loadedTracks })
     });
-    
+
     const data = await res.json();
     if (!res.ok) {
       showToast(data.error || 'Error al iniciar las descargas.');
@@ -372,7 +383,8 @@ async function openDownloadsFolder() {
     if (res.ok) {
       showToast('Carpeta de descargas abierta en tu explorador de Windows.');
     } else {
-      showToast('No se pudo abrir la carpeta automáticamente.');
+      const data = await res.json();
+      showToast(data.error || 'No se pudo abrir la carpeta automáticamente.');
     }
   } catch (err) {
     console.error('Error opening folder:', err);
@@ -397,11 +409,11 @@ let toastTimeout = null;
 function showToast(message) {
   elToastMessage.textContent = message;
   elToast.classList.remove('hidden');
-  
+
   if (toastTimeout) {
     clearTimeout(toastTimeout);
   }
-  
+
   toastTimeout = setTimeout(() => {
     elToast.classList.add('hidden');
   }, 4000);

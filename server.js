@@ -15,7 +15,8 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Paths
 const downloadsDir = path.join(__dirname, 'downloads');
 const binDir = path.join(__dirname, 'bin');
-const ytDlpPath = path.join(binDir, 'yt-dlp.exe');
+const isWindows = process.platform === 'win32';
+const ytDlpPath = isWindows ? path.join(binDir, 'yt-dlp.exe') : path.join(binDir, 'yt-dlp');
 const ffmpegPath = require('ffmpeg-static');
 
 // Ensure directories exist
@@ -39,43 +40,49 @@ let sseClients = [];
 // Helper to download yt-dlp if not present
 async function ensureYtDlp() {
   if (fs.existsSync(ytDlpPath)) {
-    console.log('[Setup] yt-dlp.exe is already installed.');
+    console.log('[Setup] yt-dlp binary is already installed.');
     return;
   }
-  
-  console.log('[Setup] Downloading yt-dlp.exe...');
-  const url = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe';
-  
+
+  console.log('[Setup] Downloading yt-dlp for ' + process.platform + '...');
+  let url = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp';
+  if (isWindows) {
+    url += '.exe';
+  }
+
   try {
     const response = await axios({
       method: 'GET',
       url: url,
       responseType: 'stream'
     });
-    
+
     const writer = fs.createWriteStream(ytDlpPath);
     response.data.pipe(writer);
-    
+
     await new Promise((resolve, reject) => {
       writer.on('finish', () => {
-        console.log('[Setup] yt-dlp.exe downloaded successfully.');
+        console.log('[Setup] yt-dlp downloaded successfully.');
+        if (!isWindows) {
+          fs.chmodSync(ytDlpPath, '755'); // Make executable on Linux/Mac
+        }
         resolve();
       });
       writer.on('error', (err) => {
-        console.error('[Setup] Error writing yt-dlp.exe:', err);
+        console.error('[Setup] Error writing yt-dlp:', err);
         reject(err);
       });
     });
   } catch (err) {
-    console.error('[Setup] Failed to download yt-dlp.exe:', err.message);
+    console.error('[Setup] Failed to download yt-dlp:', err.message);
   }
 }
 
 // Broadcast updates to all SSE clients
 function broadcastEvent(event, data) {
   sseClients.forEach(client => {
-    client.write(`event: ${event}\n`);
-    client.write(`data: ${JSON.stringify(data)}\n\n`);
+    client.write('event: ' + event + '\n');
+    client.write('data: ' + JSON.stringify(data) + '\n\n');
   });
 }
 
@@ -86,17 +93,27 @@ app.get('/api/events', (req, res) => {
     'Cache-Control': 'no-cache',
     'Connection': 'keep-alive'
   });
-  
+
   // Send immediate heartbeat/welcome
-  res.write(`event: connected\ndata: {"connected": true}\n\n`);
-  
+  res.write('event: connected\ndata: {"connected": true}\n\n');
+
   sseClients.push(res);
-  console.log(`[SSE] Client connected. Total clients: ${sseClients.length}`);
-  
+  console.log('[SSE] Client connected. Total clients: ' + sseClients.length);
+
   req.on('close', () => {
     sseClients = sseClients.filter(c => c !== res);
-    console.log(`[SSE] Client disconnected. Total clients: ${sseClients.length}`);
+    console.log('[SSE] Client disconnected. Total clients: ' + sseClients.length);
   });
+});
+
+// Serve downloaded files
+app.get('/api/download/:filename', (req, res) => {
+  const filePath = path.join(downloadsDir, req.params.filename);
+  if (fs.existsSync(filePath)) {
+    res.download(filePath);
+  } else {
+    res.status(404).send('Archivo no encontrado');
+  }
 });
 
 // Parse Apple Music playlist HTML
@@ -105,9 +122,9 @@ app.post('/api/load-playlist', async (req, res) => {
   if (!url) {
     return res.status(400).json({ error: 'Falta la URL de la playlist' });
   }
-  
+
   console.log('[Catalog] Loading Apple Music playlist:', url);
-  
+
   try {
     const response = await axios.get(url, {
       headers: {
@@ -115,25 +132,25 @@ app.post('/api/load-playlist', async (req, res) => {
         'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8'
       }
     });
-    
+
     const $ = cheerio.load(response.data);
-    
+
     // Extract server data script containing playlist info
     const serverDataScript = $('#serialized-server-data');
     if (!serverDataScript.length) {
       return res.status(400).json({ error: 'No se pudo encontrar los datos de la playlist. Asegúrate de que sea una URL de Apple Music pública.' });
     }
-    
+
     const serverData = JSON.parse(serverDataScript.html());
     const d0 = serverData.data['0'];
     if (!d0 || !d0.data || !d0.data.sections) {
       return res.status(400).json({ error: 'La estructura de datos de la página no coincide con una playlist.' });
     }
-    
+
     let playlistName = 'Apple Music Playlist';
     let curator = 'Desconocido';
     let tracks = [];
-    
+
     // Parse sections
     d0.data.sections.forEach(sec => {
       // Playlist metadata header
@@ -151,12 +168,12 @@ app.post('/api/load-playlist', async (req, res) => {
           const artist = item.artistName || (item.subtitleLinks && item.subtitleLinks[0] && item.subtitleLinks[0].title) || 'Artista Desconocido';
           const durationMs = item.duration || 0;
           const durationSec = Math.round(durationMs / 1000);
-          
+
           let album = 'Álbum Desconocido';
           if (item.tertiaryLinks && item.tertiaryLinks[0]) {
             album = item.tertiaryLinks[0].title;
           }
-          
+
           let artworkUrl = '';
           if (item.artwork && item.artwork.dictionary && item.artwork.dictionary.url) {
             artworkUrl = item.artwork.dictionary.url
@@ -164,7 +181,7 @@ app.post('/api/load-playlist', async (req, res) => {
               .replace('{h}', '600')
               .replace('{f}', 'jpg');
           }
-          
+
           tracks.push({
             title,
             artist,
@@ -175,8 +192,8 @@ app.post('/api/load-playlist', async (req, res) => {
         });
       }
     });
-    
-    console.log(`[Catalog] Parsed "${playlistName}" by "${curator}". Total songs: ${tracks.length}`);
+
+    console.log('[Catalog] Parsed "' + playlistName + '" by "' + curator + '". Total songs: ' + tracks.length);
     return res.json({
       success: true,
       playlistName,
@@ -184,10 +201,10 @@ app.post('/api/load-playlist', async (req, res) => {
       trackCount: tracks.length,
       tracks
     });
-    
+
   } catch (err) {
     console.error('[Catalog] Error parsing playlist:', err.message);
-    return res.status(500).json({ error: `Error al cargar la playlist: ${err.message}` });
+    return res.status(500).json({ error: 'Error al cargar la playlist: ' + err.message });
   }
 });
 
@@ -197,28 +214,29 @@ async function downloadTrack(track, index) {
     // Escape invalid characters in filenames
     const safeTitle = track.title.replace(/[\\/:*?"<>|]/g, '');
     const safeArtist = track.artist.replace(/[\\/:*?"<>|]/g, '');
-    const outputFilename = `${safeArtist} - ${safeTitle}`;
-    const outputPathTemplate = path.join(downloadsDir, `${outputFilename}.%(ext)s`);
-    const finalMp3Path = path.join(downloadsDir, `${outputFilename}.mp3`);
-    
+    const baseFilename = safeArtist + ' - ' + safeTitle;
+    const outputFilename = baseFilename + '.mp3';
+    const outputPathTemplate = path.join(downloadsDir, baseFilename + '.%(ext)s');
+    const finalMp3Path = path.join(downloadsDir, outputFilename);
+
     // Check if it already exists to skip or delete
     if (fs.existsSync(finalMp3Path)) {
-      console.log(`[Queue] File already exists: ${finalMp3Path}. Overwriting...`);
+      console.log('[Queue] File already exists: ' + finalMp3Path + '. Overwriting...');
       try {
         fs.unlinkSync(finalMp3Path);
       } catch (err) {
-        console.error(`[Queue] Failed to delete existing file: ${err.message}`);
+        console.error('[Queue] Failed to delete existing file: ' + err.message);
       }
     }
-    
+
     broadcastEvent('progress', {
       index,
       status: 'searching',
       statusText: 'Buscando en YouTube...',
       percent: 0
     });
-    
-    const query = `ytsearch1:${track.artist} - ${track.title} audio`;
+
+    const query = 'ytsearch1:' + track.artist + ' - ' + track.title + ' audio';
     const args = [
       '--extract-audio',
       '--audio-format', 'mp3',
@@ -227,13 +245,13 @@ async function downloadTrack(track, index) {
       '-o', outputPathTemplate,
       query
     ];
-    
+
     const child = spawn(ytDlpPath, args);
     activeDownloads.set(index, child);
-    
+
     child.stdout.on('data', (data) => {
       const line = data.toString().trim();
-      
+
       // Parse download percentage
       const percentMatch = line.match(/\[download\]\s+(\d+(\.\d+)?)%/);
       if (percentMatch) {
@@ -245,7 +263,7 @@ async function downloadTrack(track, index) {
           percent
         });
       }
-      
+
       // Parse ffmpeg conversion phase
       if (line.includes('[ExtractAudio]')) {
         broadcastEvent('progress', {
@@ -256,29 +274,28 @@ async function downloadTrack(track, index) {
         });
       }
     });
-    
+
     child.stderr.on('data', (data) => {
-      // We can log error, but standard logs sometimes output warning inside stderr
-      console.log(`[yt-dlp stderr index ${index}]:`, data.toString().trim());
+      console.log('[yt-dlp stderr index ' + index + ']:', data.toString().trim());
     });
-    
+
     child.on('close', async (code) => {
       activeDownloads.delete(index);
-      
+
       if (code !== 0 || !fs.existsSync(finalMp3Path)) {
-        console.error(`[Queue] yt-dlp failed for index ${index} with exit code ${code}`);
+        console.error('[Queue] yt-dlp failed for index ' + index + ' with exit code ' + code);
         broadcastEvent('progress', {
           index,
           status: 'failed',
           statusText: 'Error en la descarga',
           percent: 0,
-          error: `yt-dlp falló con código ${code}`
+          error: 'yt-dlp falló con código ' + code
         });
         failedCount++;
         resolve(false);
         return;
       }
-      
+
       // Embed metadata and cover art
       try {
         broadcastEvent('progress', {
@@ -287,14 +304,14 @@ async function downloadTrack(track, index) {
           statusText: 'Guardando metadatos...',
           percent: 98
         });
-        
+
         let artworkBuffer = null;
         if (track.artwork) {
           try {
-            const artRes = await axios.get(track.artwork, { responseType: 'arraybuffer', timeout: 8000 });
+            const artRes = await axios.get(track.artwork, { responseType: 'arraybuffer', timeout: 8000 });      
             artworkBuffer = Buffer.from(artRes.data);
           } catch (artErr) {
-            console.warn(`[Queue] Failed to download artwork for index ${index}:`, artErr.message);
+            console.warn('[Queue] Failed to download artwork for index ' + index + ':', artErr.message);
           }
         }
         
@@ -303,7 +320,7 @@ async function downloadTrack(track, index) {
           artist: track.artist,
           album: track.album
         };
-        
+
         if (artworkBuffer) {
           tags.image = {
             mime: "image/jpeg",
@@ -315,31 +332,32 @@ async function downloadTrack(track, index) {
             imageBuffer: artworkBuffer
           };
         }
-        
+
         const success = nodeID3.write(tags, finalMp3Path);
         if (success) {
-          console.log(`[Queue] Saved ID3 tags to MP3: ${outputFilename}`);
+          console.log('[Queue] Saved ID3 tags to MP3: ' + baseFilename);
         } else {
-          console.warn(`[Queue] node-id3 returned false when writing tags to: ${outputFilename}`);
+          console.warn('[Queue] node-id3 returned false when writing tags to: ' + baseFilename);
         }
-        
+
         broadcastEvent('progress', {
           index,
           status: 'completed',
           statusText: 'Completado',
-          percent: 100
+          percent: 100,
+          filename: outputFilename
         });
         completedCount++;
         resolve(true);
-        
+
       } catch (err) {
-        console.error(`[Queue] Error saving tags for index ${index}:`, err.message);
-        // Still marked as completed because MP3 exists, but with a warning or just completed
+        console.error('[Queue] Error saving tags for index ' + index + ':', err.message);
         broadcastEvent('progress', {
           index,
           status: 'completed',
           statusText: 'Completado (sin metadatos)',
-          percent: 100
+          percent: 100,
+          filename: outputFilename
         });
         completedCount++;
         resolve(true);
@@ -351,30 +369,30 @@ async function downloadTrack(track, index) {
 // Queue management process
 async function processQueue() {
   if (isDownloading || downloadQueue.length === 0) return;
-  
+
   isDownloading = true;
   completedCount = 0;
   failedCount = 0;
-  
+
   broadcastEvent('queue-start', {
     total: downloadQueue.length
   });
-  
+
   // Download with concurrency limit of 2
   const concurrencyLimit = 2;
   const queueToProcess = [...downloadQueue]; // clone queue
-  
+
   let activePromises = [];
-  
+
   for (let i = 0; i < queueToProcess.length; i++) {
     if (!isDownloading) break; // Check if stopped
-    
+
     const trackTask = queueToProcess[i];
-    
+
     const promise = downloadTrack(trackTask.track, trackTask.index).then(() => {
       // Remove itself from active promises when done
       activePromises = activePromises.filter(p => p !== promise);
-      
+
       // Update global counts
       broadcastEvent('queue-stats', {
         completed: completedCount,
@@ -382,27 +400,27 @@ async function processQueue() {
         total: downloadQueue.length
       });
     });
-    
+
     activePromises.push(promise);
-    
+
     // If we reached the limit, wait for at least one to finish before spawning another
     if (activePromises.length >= concurrencyLimit) {
       await Promise.race(activePromises);
     }
   }
-  
+
   // Wait for all remaining active downloads to complete
   await Promise.all(activePromises);
-  
+
   isDownloading = false;
   downloadQueue = [];
   activeDownloads.clear();
-  
+
   broadcastEvent('queue-complete', {
     completed: completedCount,
     failed: failedCount
   });
-  console.log(`[Queue] Download finished! Completed: ${completedCount}, Failed: ${failedCount}`);
+  console.log('[Queue] Download finished! Completed: ' + completedCount + ', Failed: ' + failedCount);
 }
 
 // Start queue downloads
@@ -411,18 +429,18 @@ app.post('/api/start-downloads', (req, res) => {
   if (!tracks || !Array.isArray(tracks)) {
     return res.status(400).json({ error: 'Falta la lista de canciones' });
   }
-  
+
   if (isDownloading) {
     return res.status(400).json({ error: 'Ya hay una descarga en curso.' });
   }
-  
+
   // Prepare queue
   downloadQueue = tracks.map((track, index) => ({ track, index }));
-  console.log(`[Queue] Added ${downloadQueue.length} tracks to download queue.`);
-  
+  console.log('[Queue] Added ' + downloadQueue.length + ' tracks to download queue.');
+
   // Run asynchronously
   processQueue();
-  
+
   res.json({ success: true, message: 'Descargas iniciadas en cola.' });
 });
 
@@ -431,37 +449,40 @@ app.post('/api/stop-downloads', (req, res) => {
   console.log('[Queue] Stopping all downloads...');
   isDownloading = false;
   downloadQueue = [];
-  
+
   // Kill all active yt-dlp child processes
   activeDownloads.forEach((child, index) => {
     try {
-      console.log(`[Queue] Killing active process for index ${index}`);
+      console.log('[Queue] Killing active process for index ' + index);
       child.kill('SIGKILL');
     } catch (err) {
-      console.error(`Error killing process for index ${index}:`, err.message);
+      console.error('Error killing process for index ' + index + ':', err.message);
     }
   });
-  
+
   activeDownloads.clear();
-  
+
   broadcastEvent('queue-stopped', {
     message: 'Descargas canceladas por el usuario.'
   });
-  
+
   res.json({ success: true, message: 'Descargas detenidas con éxito.' });
 });
 
-// Open downloads folder in Windows explorer
+// Open downloads folder in Windows explorer (Local only)
 app.post('/api/open-folder', (req, res) => {
-  console.log('[System] Opening downloads folder:', downloadsDir);
-  
-  exec(`start "" "${downloadsDir}"`, (err) => {
-    if (err) {
-      console.error('Failed to open downloads folder:', err.message);
-      return res.status(500).json({ error: 'No se pudo abrir la carpeta.' });
-    }
-    res.json({ success: true });
-  });
+  if (isWindows) {
+    console.log('[System] Opening downloads folder:', downloadsDir);
+    exec('start "" "' + downloadsDir + '"', (err) => {
+      if (err) {
+        console.error('Failed to open downloads folder:', err.message);
+        return res.status(500).json({ error: 'No se pudo abrir la carpeta.' });
+      }
+      res.json({ success: true });
+    });
+  } else {
+    res.status(400).json({ error: 'Esta función solo está disponible localmente en Windows.' });
+  }
 });
 
 // Get downloads folder path
@@ -473,12 +494,11 @@ app.get('/api/folder-path', (req, res) => {
 async function init() {
   await ensureYtDlp();
   app.listen(PORT, () => {
-    console.log(`====================================================`);
-    console.log(` Apple Music Downloader Server running!`);
-    console.log(` URL: http://localhost:${PORT}`);
-    console.log(` Workspace: C:\\Users\\Camilo Llanos\\apple-music-downloader`);
-    console.log(` Downloads folder: ${downloadsDir}`);
-    console.log(`====================================================`);
+    console.log('====================================================');
+    console.log(' Apple Music Downloader Server running!');
+    console.log(' URL: http://localhost:' + PORT);
+    console.log(' Downloads folder: ' + downloadsDir);
+    console.log('====================================================');
   });
 }
 
