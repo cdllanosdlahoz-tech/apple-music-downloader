@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Apple Music Downloader - Uso Personal</title>
+  <!-- SEO Meta Tags -->
+  <meta name="description" content="Descarga tus playlists de Apple Music en formato MP3 con metadatos y carátulas integradas de forma automática para uso personal.">
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="index.css">
+</head>
+<body>
+
+  <!-- Background Glowing Orbs -->
+  <div class="glow-orb orb-1"></div>
+  <div class="glow-orb orb-2"></div>
+  <div class="glow-orb orb-3"></div>
+
+  <div class="container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo-area">
+        <svg class="app-logo" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 3V12.75C12 14.5449 10.5449 16 8.75 16C6.95507 16 5.5 14.5449 5.5 12.75C5.5 10.9551 6.95507 9.5 8.75 9.5C9.37877 9.5 9.96781 9.67848 10.4688 9.98779V5.70703L18.4688 3.70703V10.75C18.4688 12.5449 17.0137 14 15.2188 14C13.4238 14 11.9688 12.5449 11.9688 10.75C11.9688 8.95507 13.4238 7.5 15.2188 7.5C15.8475 7.5 16.4366 7.67848 16.9375 7.98779V5.29297L12 6.52734V3Z" fill="url(#logoGradient)"/>
+          <defs>
+            <linearGradient id="logoGradient" x1="5.5" y1="3" x2="18.4688" y2="16" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#ff0844"/>
+              <stop offset="1" stop-color="#ffb199"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <div class="title-sub">
+          <h1 id="app-main-title">Apple Music <span class="gradient-text">Downloader</span></h1>
+          <p class="subtitle">Herramienta automatizada de descarga para uso personal</p>
+        </div>
+      </div>
+      
+      <button id="btn-open-folder" class="btn btn-secondary flex-center" title="Abrir carpeta donde se guardan los archivos MP3">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+        <span>Abrir Carpeta de Descargas</span>
+      </button>
+    </header>
+
+    <!-- Main Card (URL Form) -->
+    <section class="glass-card url-section">
+      <div class="card-glow"></div>
+      <div class="form-group">
+        <label for="playlist-url">Ingresa la URL de la Playlist de Apple Music</label>
+        <div class="input-action-wrapper">
+          <input 
+            type="url" 
+            id="playlist-url" 
+            placeholder="https://music.apple.com/us/playlist/nombre-de-lista/pl.u-..." 
+            autocomplete="off"
+            spellcheck="false"
+          >
+          <button id="btn-load" class="btn btn-primary btn-glow">
+            <span>Cargar Playlist</span>
+          </button>
+        </div>
+        <p class="input-help">La playlist debe ser pública o compartida mediante un enlace.</p>
+      </div>
+    </section>
+
+    <!-- Playlist Metadata Card (Hidden initially) -->
+    <section id="playlist-metadata-card" class="glass-card playlist-meta-card hidden">
+      <div class="playlist-meta-flex">
+        <div class="playlist-cover-wrapper">
+          <img id="meta-playlist-cover" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'><rect width='100' height='100' fill='%231f1e2e'/></svg>" alt="Playlist Cover" class="playlist-cover">
+        </div>
+        <div class="playlist-details">
+          <span class="badge badge-accent">Playlist de Apple Music</span>
+          <h2 id="meta-playlist-name">Nombre de la Playlist</h2>
+          <p id="meta-playlist-author" class="author">Creador: Desconocido</p>
+          <p id="meta-playlist-stats" class="stats-text">0 canciones disponibles</p>
+        </div>
+        
+        <div class="playlist-controls">
+          <button id="btn-download-all" class="btn btn-success btn-large btn-glow flex-center">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            <span>Descargar Todo</span>
+          </button>
+          <button id="btn-stop" class="btn btn-danger btn-large hidden flex-center">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect></svg>
+            <span>Detener Descargas</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- General Progress Area -->
+      <div id="queue-progress-container" class="queue-progress-container hidden">
+        <div class="progress-info-flex">
+          <span id="queue-progress-text">Procesando cola de descargas...</span>
+          <span id="queue-progress-numbers">0 / 0 completadas</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div id="queue-progress-bar" class="progress-bar-fill animated-gradient-bar" style="width: 0%;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tracks List Grid -->
+    <main class="tracks-container">
+      <div class="tracks-header-flex">
+        <h3>Lista de Canciones</h3>
+        <span id="total-tracks-count" class="track-count-badge">0 cargadas</span>
+      </div>
+
+      <div class="glass-card table-wrapper">
+        <table class="tracks-table">
+          <thead>
+            <tr>
+              <th class="col-num">#</th>
+              <th class="col-info">Canción</th>
+              <th class="col-album">Álbum</th>
+              <th class="col-duration">Duración</th>
+              <th class="col-status">Estado</th>
+            </tr>
+          </thead>
+          <tbody id="tracks-list-body">
+            <!-- Dynamic content injected here -->
+            <tr class="empty-state-row">
+              <td colspan="5" class="empty-state-cell">
+                <div class="empty-state">
+                  <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M8 12h8"></path></svg>
+                  <p>Ingresa un enlace de playlist de Apple Music arriba para comenzar.</p>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer-info">
+      <p>Carpeta actual de descargas: <strong id="downloads-path-label">Cargando...</strong></p>
+      <p class="disclaimer">© 2026 Antigravity. Diseñado exclusivamente para fines educativos y de respaldo personal. Requiere suscripción activa a Apple Music.</p>
+    </footer>
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="toast" class="toast hidden">
+    <div class="toast-content">
+      <span id="toast-message">Mensaje de notificación</span>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay" class="loading-overlay hidden">
+    <div class="loader-spinner"></div>
+    <p id="loading-text">Cargando datos...</p>
+  </div>
+
+  <!-- App Code Logic -->
+  <script src="app.js"></script>
+</body>
+</html>
