@@ -1,0 +1,36 @@
+﻿name: Descargar Musica de Apple Music
+
+on:
+  workflow_dispatch:
+    inputs:
+      playlist_url:
+        description: 'URL de la Playlist de Apple Music'
+        required: true
+        default: ''
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar dependencias
+        run: npm install
+
+      - name: Instalar FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Ejecutar Descargador
+        run: node cli-downloader.js "${{ github.event.inputs.playlist_url }}"
+
+      - name: Subir Archivos MP3
+        uses: actions/upload-artifact@v4
+        with:
+          name: Apple-Music-Download
+          path: downloads/*.mp3
